@@ -106,7 +106,7 @@ from electrum import daemon
 from electrum import keystore
 from electrum.util import create_and_start_event_loop
 from electrum.i18n import set_language
-from electrum import migration
+from electrum.version import ELECTRUM_VERSION
 
 if TYPE_CHECKING:
     import threading
@@ -317,6 +317,10 @@ def main():
     parser = get_parser()
     args = parser.parse_args()
 
+    if args.cmd == 'version':
+        print_msg(ELECTRUM_VERSION)
+        return
+
     # config is an object passed to the various constructors (wallet, interface, gui)
     if is_android:
         import importlib.util
@@ -356,9 +360,10 @@ def main():
             datadir = os.path.join(os.path.realpath(cwd), 'factwallet_data')
         config_options['electrum_path'] = datadir
 
-    # Check if migration from Electrum to FactWallet data directory is needed
-    # Only do this after -D/--dir and portable mode is handled and before a config is created
-    migration.check_for_migration(config_options)
+    # Migration uses a Qt dialog; headless commands must not import Qt or migrate data.
+    if not is_android and config_options.get('cmd') == 'gui' and config_options.get('gui', 'qt') == 'qt':
+        from electrum import migration
+        migration.check_for_migration(config_options)
 
     if not config_options.get('verbosity'):
         warnings.simplefilter('ignore', DeprecationWarning)
