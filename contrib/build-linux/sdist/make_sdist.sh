@@ -12,7 +12,7 @@ LOCALE="$PROJECT_ROOT/electrum/locale"
 
 git -C "$PROJECT_ROOT" rev-parse 2>/dev/null || fail "Building outside a git clone is not supported."
 
-# note that at least py3.7 is needed, to have https://bugs.python.org/issue30693
+# FactWallet requires Python 3.10 or newer (also checked by setup.py).
 python3 --version || fail "python interpreter not found"
 
 break_legacy_easy_install
