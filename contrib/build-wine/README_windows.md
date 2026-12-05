@@ -1,4 +1,7 @@
-# Running Electrum from source on Windows (development version)
+# Running FactWallet from source on Windows (development version)
+
+These platform notes retain upstream build assumptions. See the root
+[README](../../README.md) for runtime requirements and project identification.
 
 ## Prerequisites
 
@@ -9,8 +12,8 @@
 
 ### 1. Check out the code from GitHub:
 ```
-> git clone https://github.com/spesmilo/electrum.git
-> cd electrum
+> git clone https://github.com/ProjectFactor/FactWallet.git
+> cd FactWallet
 > git submodule update --init
 ```
 
@@ -45,16 +48,16 @@ Alternatively, MSYS2 and MinGW-w64 can be used directly on Windows, as follows.
   $ pacman -S --needed git base-devel mingw-w64-x86_64-toolchain mingw-w64-x86_64-autotools
   $ export PATH="$PATH:/mingw64/bin"
   ```
-  `cd` into the git clone, e.g. `C:\wspace\electrum` (auto-mounted at `/c/wspace/electrum`)
+  `cd` into the git clone, e.g. `C:\wspace\FactWallet` (auto-mounted at `/c/wspace/FactWallet`)
   ```
-  $ cd /c/wspace/electrum
+  $ cd /c/wspace/FactWallet
   $ GCC_TRIPLET_HOST="x86_64-w64-mingw32" ./contrib/make_libsecp256k1.sh
   ```
 
 (note: this is a bit cumbersome, see [issue #5976](https://github.com/spesmilo/electrum/issues/5976)
 for discussion)
 
-### 3. Run electrum:
+### 3. Run FactWallet:
 
 ```
 > python3 ./run_electrum
