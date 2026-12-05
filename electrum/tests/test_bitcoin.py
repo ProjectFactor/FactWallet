@@ -1,6 +1,7 @@
 import asyncio
 import base64
 import sys
+from unittest.mock import patch
 
 from electrum.bitcoin import (public_key_to_p2pkh, address_from_private_key,
                               is_address, is_private_key,
@@ -140,6 +141,11 @@ def disable_ecdsa_r_value_grinding(func):
     return run_test
 
 
+class BitcoinVectorMainnet(constants.BitcoinMainnet):
+    """Network for the inherited Bitcoin/BIP address vectors below."""
+    SEGWIT_HRP = 'bc'
+
+
 class Test_bitcoin(ElectrumTestCase):
 
     def test_libsecp256k1_is_available(self):
@@ -246,6 +252,7 @@ class Test_bitcoin(ElectrumTestCase):
         self.assertFalse(ecc.verify_message_with_address(addr1, b'wrong', msg1))
         self.assertFalse(ecc.verify_message_with_address(addr1, sig2, msg1))
 
+    @patch.object(constants, 'net', BitcoinVectorMainnet)
     def test_signmessage_segwit_witness_v0_address(self):
         msg = b'Electrum'
         # p2wpkh-p2sh
@@ -261,6 +268,7 @@ class Test_bitcoin(ElectrumTestCase):
         self.assertTrue(ecc.verify_message_with_address(addr2, sig2, msg))
         self.assertFalse(ecc.verify_message_with_address(addr2, sig2, b'heyheyhey'))
 
+    @patch.object(constants, 'net', BitcoinVectorMainnet)
     def test_signmessage_segwit_witness_v0_address_test_we_also_accept_sigs_from_trezor(self):
         """Trezor and some other projects use a slightly different scheme for message-signing
         with p2wpkh and p2wpkh-p2sh addresses. Test that we also accept signatures from them.
@@ -521,6 +529,7 @@ class Test_bitcoin(ElectrumTestCase):
         self.assertEqual(add_number_to_script(8388608), bfh('0400008000'))
         self.assertEqual(add_number_to_script(2147483647), bfh('04ffffff7f'))
 
+    @patch.object(constants, 'net', BitcoinVectorMainnet)
     def test_address_to_script(self):
         # bech32/bech32m native segwit
         # test vectors from BIP-0173
@@ -574,6 +583,7 @@ class Test_bitcoin(ElectrumTestCase):
         self.assertEqual(address_to_script('35ZqQJcBQMZ1rsv8aSuJ2wkC7ohUCQMJbT'), 'a9142a84cf00d47f699ee7bbc1dea5ec1bdecb4ac15487')
         self.assertEqual(address_to_script('3PyjzJ3im7f7bcV724GR57edKDqoZvH7Ji'), 'a914f47c8954e421031ad04ecd8e7752c9479206b9d387')
 
+    @patch.object(constants, 'net', BitcoinVectorMainnet)
     def test_address_to_payload(self):
         # bech32 P2WPKH
         self.assertEqual(
@@ -687,6 +697,20 @@ class Test_bitcoin(ElectrumTestCase):
                          segwit_addr.bech32_decode('16plkw9'))
         self.assertEqual(DecodedBech32(None, None, None),
                          segwit_addr.bech32_decode('1p2gdwpf'))
+
+
+class Test_factor_mainnet(ElectrumTestCase):
+
+    def test_factor_segwit_address(self):
+        address = 'fact1qw508d6qejxtdg4y5r3zarvary0c5xw7kds86cq'
+        self.assertEqual(constants.net.SEGWIT_HRP, 'fact')
+        self.assertTrue(is_address(address))
+        self.assertEqual(address_to_script(address), '0014751e76e8199196d454941c45d1b3a323f1433bd6')
+        self.assertFalse(is_address(address[:-1] + 'p'))
+        self.assertFalse(is_address('bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4'))
+        self.assertEqual(
+            address_from_private_key('p2wpkh:Kz6SuyPM5VktY5dr2d2YqdVgBA6LCWkiHqXJaC3BzxnMPSUuYzmF'),
+            'fact1qqmpt7u5e9hfznljta5gnvhyvfd2kdd0ryce90v')
 
 
 class Test_bitcoin_testnet(ElectrumTestCase):
@@ -1043,6 +1067,7 @@ class Test_xprv_xpub_testnet(ElectrumTestCase):
             self.assertTrue(xkey_b58.startswith(xpub_headers_b58[xtype]))
 
 
+@patch.object(constants, 'net', BitcoinVectorMainnet)
 class Test_keyImport(ElectrumTestCase):
 
     priv_pub_addr = (
