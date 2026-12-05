@@ -5,6 +5,7 @@ import os
 import sys
 import traceback
 import ctypes
+import ctypes.util
 from ctypes import (
     byref, c_byte, c_int, c_uint, c_char_p, c_size_t, c_void_p, create_string_buffer,
     CFUNCTYPE, POINTER, cast
@@ -52,8 +53,11 @@ def load_library():
     else:  # desktop Linux and similar
         for v in tested_libversions:
             libnames.append(f"libsecp256k1.so.{v}")
-        # maybe we could fall back to trying "any" version? maybe guarded with an env var?
-        #libnames.append(f"libsecp256k1.so")
+    # Discover newer system library names; required symbols are checked below.
+    if 'ANDROID_DATA' not in os.environ:
+        system_library = ctypes.util.find_library('secp256k1')
+        if system_library and system_library not in libnames:
+            libnames.append(system_library)
     library_paths = []
     for libname in libnames:  # try local files in repo dir first
         library_paths.append(os.path.join(os.path.dirname(__file__), libname))
