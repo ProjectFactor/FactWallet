@@ -50,5 +50,20 @@ export BUILD_TIME="$(LC_ALL=C TZ=UTC date +'%H:%M:%S' -d @$SOURCE_DATE_EPOCH)"
 #       and the android apk build need to make sure these files get excluded.
 # note: --no-build-isolation is needed so that pip uses the locally available setuptools and wheel,
 #       instead of downloading the latest ones
+# The protobuf sdist always builds an upb extension. Bundle its published
+# pure-Python wheel so source tarballs work across supported Python versions.
+# Keep this URL and digest aligned with the protobuf pin in requirements.txt.
+protobuf_version=6.33.5
+protobuf_hash=69915a973dd0f60f31a08b8318b73eab2bd6a392c79184b3612226b0a3f8ec02
+requirements_file="$CONTRIB/deterministic-build/requirements.txt"
+grep -Fq "protobuf==$protobuf_version \\" "$requirements_file"
+grep -Fq -- "--hash=sha256:$protobuf_hash" "$requirements_file"
+other_requirements=$(mktemp)
+trap 'rm -f "$other_requirements"' EXIT
+awk '/^protobuf==/ { skip=1; next } /^[A-Za-z0-9_.-]+==/ { skip=0 } !skip { print }' \
+    "$requirements_file" > "$other_requirements"
 python3 -m pip install --no-build-isolation --no-compile --no-dependencies --no-binary :all: \
-    -r "$CONTRIB"/deterministic-build/requirements.txt -t "$PACKAGES"
+    -r "$other_requirements" -t "$PACKAGES"
+python3 -m pip install --no-compile --no-dependencies \
+    "https://files.pythonhosted.org/packages/57/bf/2086963c69bdac3d7cff1cc7ff79b8ce5ea0bec6797a017e1be338a46248/protobuf-$protobuf_version-py3-none-any.whl#sha256=$protobuf_hash" \
+    -t "$PACKAGES"
