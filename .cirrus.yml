@@ -29,6 +29,8 @@ task:
     - apt-get update
     - apt-get -y install libsecp256k1-dev
     - pip install -r $ELECTRUM_REQUIREMENTS_CI
+  security_script:
+    - $ELECTRUM_PYTHON_NAME contrib/check_dependency_advisories.py --python-version $ELECTRUM_PYTHON_VERSION
   tox_script:
     - export PYTHONASYNCIODEBUG
     - export PYTHONDEVMODE
