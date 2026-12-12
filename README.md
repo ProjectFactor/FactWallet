@@ -1,7 +1,7 @@
 # Lightweight FactWallet 
 ```
 Licence: MIT Licence
-Language: Python (>= 3.10)
+Language: Python (>= 3.11)
 Homepage: https://www.projectfactor.io
 ```
 
@@ -15,15 +15,19 @@ its import directory is `electrum/`, its source launcher is `run_electrum`, and
 installing it provides the `electrum` command, as defined in [setup.py](setup.py).
 Use this repository's source, rather than installing upstream Electrum from PyPI.
 
-[setup.py](setup.py) and [run_electrum](run_electrum) require Python >= 3.10.
-The [CI configuration](.cirrus.yml) lists Python 3.10 and 3.11. Compatibility with
+[setup.py](setup.py) and [run_electrum](run_electrum) require Python >= 3.11.
+The [CI configuration](.cirrus.yml) tests Python 3.11. Compatibility with
 other Python versions is not established by that configuration.
 
 The commands below use a Linux shell and Debian/Ubuntu package names. There are
 also [Windows](contrib/build-wine/README_windows.md) and
 [macOS](contrib/osx/README_macos.md) source notes. Platform build scripts are
-listed below; their presence does not establish current platform compatibility.
-The macOS CI build is disabled in `.cirrus.yml`.
+listed below. Windows x86_64 and Linux x86_64 are the current binary release
+targets. The Wine builder packages Python 3.14.11, and the AppImage builder
+packages Python 3.11.18. Both build jobs are enabled in CI. The AppImage and
+Windows installer were smoke tested in Linux containers; a native Windows GUI
+test remains necessary before publishing a Windows release. Source tarballs use
+Python 3.11. Android and macOS builds are outside the current release scope.
 
 FactWallet and most dependencies are Python, but native libraries are also needed.
 For the virtual environments used below, install the basic tools first:
@@ -74,11 +78,10 @@ $ sudo apt-get install python3-cryptography
 The FACTOR hashing dependencies, `sympy` and `mpmath`, are declared in the runtime
 requirements and included in the normal tarball's `packages/` directory.
 
-The repository retains upstream hardware-wallet plugins and a `hardware` extra.
-These do not establish FACTOR device/firmware compatibility: for example, the Trezor
-and KeepKey plugins still select the Bitcoin coin name. The
-[upstream Linux hardware setup notes](https://github.com/spesmilo/electrum-docs/blob/master/hardware-linux.rst)
-are a dependency reference, not confirmation of hardware-wallet support for FACTOR.
+Hardware wallet support is disabled in this build. Existing wallets that require a
+hardware device cannot be opened here. The plugin source remains in the repository
+for future compatibility work, but the plugins are unavailable at runtime and
+hardware dependencies are excluded from installation and release builds.
 
 ### Running from tar.gz
 
