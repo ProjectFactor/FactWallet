@@ -198,6 +198,9 @@ def get_connected_hw_devices(plugins: 'Plugins'):
 
 
 def get_password_for_hw_device_encrypted_storage(plugins: 'Plugins') -> str:
+    if not plugins.get_hardware_support():
+        print_msg("Error: Hardware wallet support is disabled in this build.")
+        sys.exit(1)
     devices = get_connected_hw_devices(plugins)
     if len(devices) == 0:
         print_msg("Error: No connected hw device found. Cannot decrypt this wallet.")

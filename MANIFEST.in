@@ -13,7 +13,6 @@ include contrib/*.sh
 
 graft electrum
 prune electrum/tests
-graft contrib/udev
 
 exclude electrum/*.so
 exclude electrum/*.so.0

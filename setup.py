@@ -22,9 +22,6 @@ if sys.version_info[:3] < _min_python_version_tuple:
 with open('contrib/requirements/requirements.txt') as f:
     requirements = f.read().splitlines()
 
-with open('contrib/requirements/requirements-hw.txt') as f:
-    requirements_hw = f.read().splitlines()
-
 # load version.py; needlessly complicated alternative to "imp.load_source":
 version_spec = importlib.util.spec_from_file_location('version', 'electrum/version.py')
 version_module = version = importlib.util.module_from_spec(version_spec)
@@ -41,14 +38,13 @@ if platform.system() in ['Linux', 'FreeBSD', 'DragonFly']:
     ]
 
 extras_require = {
-    'hardware': requirements_hw,
     'gui': ['pyqt5'],
     'crypto': ['cryptography>=2.6'],
     'tests': ['pytest', 'pycryptodomex>=3.7', 'cryptography>=2.6', 'pyaes>=0.1a1'],
 }
 # 'full' extra that tries to grab everything an enduser would need (except for libsecp256k1...)
 extras_require['full'] = [pkg for sublist in
-                          (extras_require['hardware'], extras_require['gui'], extras_require['crypto'])
+                          (extras_require['gui'], extras_require['crypto'])
                           for pkg in sublist]
 # legacy. keep 'fast' extra working
 extras_require['fast'] = extras_require['crypto']

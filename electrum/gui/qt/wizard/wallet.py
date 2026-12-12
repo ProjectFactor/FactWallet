@@ -754,8 +754,7 @@ class WCCosignerKeystore(WizardComponent):
         message = _('Add a cosigner to your multi-sig wallet')
         choices = [
             ('masterkey', _('Enter cosigner key')),
-            ('haveseed', _('Enter cosigner seed')),
-            ('hardware', _('Cosign with hardware device'))
+            ('haveseed', _('Enter cosigner seed'))
         ]
 
         self.choice_w = ChoiceWidget(message=message, choices=choices)
@@ -1126,6 +1125,9 @@ class WCChooseHWDevice(WizardComponent, Logger):
 
     def scan_devices(self):
         self.valid = False
+        if not self.plugins.get_hardware_support():
+            self.scanFailed.emit('no_devices', _('Hardware wallet support is disabled in this build.'))
+            return
         self.busy_msg = _('Scanning devices...')
         self.busy = True
 

@@ -1061,12 +1061,7 @@ def register_keystore(hw_type, constructor):
     hw_keystores[hw_type] = constructor
 
 def hardware_keystore(d) -> Hardware_KeyStore:
-    hw_type = d['hw_type']
-    if hw_type in hw_keystores:
-        constructor = hw_keystores[hw_type]
-        return constructor(d)
-    raise WalletFileException(f'unknown hardware type: {hw_type}. '
-                              f'hw_keystores: {list(hw_keystores)}')
+    raise WalletFileException('Hardware wallet support is disabled in this build.')
 
 def load_keystore(db: 'WalletDB', name: str) -> KeyStore:
     d = db.get(name, {})

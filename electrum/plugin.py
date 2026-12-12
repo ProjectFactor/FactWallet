@@ -94,6 +94,8 @@ class Plugins(DaemonThread):
                 except Exception as e:
                     raise Exception(f"Error pre-loading {full_name}: {repr(e)}") from e
                 d = module.__dict__
+                if d.get('registers_keystore', (None,))[0] == 'hardware':
+                    continue  # Hardware wallet support is disabled in this build.
                 #assert name not in cls._all_found_plugins
                 cls._all_found_plugins[name] = d
         return cls._all_found_plugins
@@ -125,6 +127,8 @@ class Plugins(DaemonThread):
     def load_plugin(self, name) -> 'BasePlugin':
         if name in self.plugins:
             return self.plugins[name]
+        if name not in self.find_all_plugins():
+            raise RuntimeError(f"Plugin {name} is unavailable in this build")
         full_name = f'electrum.plugins.{name}.{self.gui_name}'
         spec = importlib.util.find_spec(full_name)
         if spec is None:
@@ -145,6 +149,8 @@ class Plugins(DaemonThread):
         self.remove_jobs(plugin.thread_jobs())
 
     def enable(self, name: str) -> 'BasePlugin':
+        if name not in self.find_all_plugins():
+            raise RuntimeError(f"Plugin {name} is unavailable in this build")
         self.config.set_key('use_' + name, True, save=True)
         p = self.get(name)
         if p:
