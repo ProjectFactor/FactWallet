@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2013 Soren Stoutner <soren@stoutner.com> -->
+<component type="desktop-application">
+  <id>org.projectfactor.factwallet</id>
+
+  <name>FactWallet</name>
+  <summary>FACTOR Wallet</summary>
+
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <url type="homepage">https://github.com/ProjectFactor/FactWallet</url>
+
+  <description>
+    <p>
+      FactWallet is a lightweight FACTOR wallet that connects to FACTOR servers.
+      It lets users manage their FACTOR funds from a desktop application.
+    </p>
+  </description>
+
+  <launchable type="desktop-id">factwallet.desktop</launchable>
+
+  <content_rating type="oars-1.1" />
+</component>

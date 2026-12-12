@@ -1,0 +1,17 @@
+# To add FactWallet to a Linux app launcher, install this file with:
+# sudo desktop-file-install factwallet.desktop
+# Note: This assumes $HOME/.local/bin is in your $PATH
+
+[Desktop Entry]
+Comment=Lightweight FACTOR wallet
+Exec=electrum
+GenericName[en_US]=FACTOR Wallet
+GenericName=FACTOR Wallet
+Icon=factwallet
+Name[en_US]=FactWallet
+Name=FactWallet
+Categories=Finance;Network;
+StartupNotify=true
+StartupWMClass=electrum
+Terminal=false
+Type=Application
