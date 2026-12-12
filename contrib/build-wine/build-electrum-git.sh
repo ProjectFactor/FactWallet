@@ -63,8 +63,9 @@ find -exec touch -h -d '2000-11-11T11:11:11+00:00' {} +
 popd
 
 info "building NSIS installer"
-# $VERSION could be passed to the electrum.nsi script, but this would require some rewriting in the script itself.
-makensis -DPRODUCT_VERSION=$VERSION electrum.nsi
+PRODUCT_FILE_VERSION=$(sed -n "s/^APK_VERSION = '\([^']*\)'.*/\1/p" "$WINEPREFIX/drive_c/electrum/electrum/version.py")
+test -n "$PRODUCT_FILE_VERSION" || fail "Could not find numeric application version"
+makensis -DPRODUCT_VERSION="$VERSION" -DPRODUCT_FILE_VERSION="$PRODUCT_FILE_VERSION" electrum.nsi
 
 cd dist
 mv electrum-setup.exe $NAME_ROOT-$VERSION-setup.exe
