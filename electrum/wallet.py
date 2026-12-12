@@ -60,7 +60,7 @@ from .util import (NotEnoughFunds, UserCancelled, profiler, OldTaskGroup, ignore
                    Fiat, bfh, TxMinedInfo, quantize_feerate, OrderedDictWithIndex)
 from .simple_config import SimpleConfig, FEE_RATIO_HIGH_WARNING, FEERATE_WARNING_HIGH_FEE
 from .bitcoin import COIN, TYPE_ADDRESS
-from .bitcoin import is_address, address_to_script, is_minikey, relayfee, dust_threshold
+from .bitcoin import is_address, address_to_script, is_minikey, relayfee, dust_threshold, construct_witness
 from .bitcoin import DummyAddress, DummyAddressUsedInTxException
 from .crypto import sha256d
 from . import keystore
@@ -70,7 +70,7 @@ from .util import multisig_type, parse_max_spend
 from .storage import StorageEncryptionVersion, WalletStorage
 from .wallet_db import WalletDB
 from . import transaction, bitcoin, coinchooser, paymentrequest, ecc, bip32
-from .transaction import (Transaction, TxInput, UnknownTxinType, TxOutput,
+from .transaction import (Transaction, TxInput, UnknownTxinType, TxOutput, Sighash, script_GetOp,
                           PartialTransaction, PartialTxInput, PartialTxOutput, TxOutpoint)
 from .plugin import run_hook
 from .address_synchronizer import (AddressSynchronizer, TX_HEIGHT_LOCAL,
@@ -323,7 +323,8 @@ class Abstract_Wallet(ABC, Logger, EventListener):
         Logger.__init__(self)
 
         self.network = None
-        self.adb = AddressSynchronizer(db, config, name=self.diagnostic_name())
+        self.adb = AddressSynchronizer(
+            db, config, name=self.diagnostic_name(), verify_txins=self._verify_txin_signatures)
         for addr in self.get_addresses():
             self.adb.add_address(addr)
         self.lock = self.adb.lock
@@ -1972,6 +1973,25 @@ class Abstract_Wallet(ABC, Logger, EventListener):
         txid = txid or tx.txid()
         assert txid
         assert tx.txid() in (None, txid)
+        if not tx.is_complete():
+            raise CannotBumpFee(_("Cannot verify signatures of an incomplete transaction."))
+        # Never turn a server-supplied transaction with invalid signatures
+        # into one signed by this wallet while fee-bumping it.
+        prev_txs = {}
+        for idx, txin in enumerate(tx.inputs()):
+            if txin.is_coinbase_input():
+                continue
+            prev_tx = self.adb.db.get_transaction(txin.prevout.txid.hex())
+            if prev_tx is None:
+                raise CannotBumpFee(_("Cannot verify the transaction's inputs."))
+            try:
+                prev_output = prev_tx.outputs()[txin.prevout.out_idx]
+            except IndexError:
+                raise CannotBumpFee(_("Cannot verify the transaction's inputs."))
+            if self.is_mine(prev_output.address):
+                prev_txs[idx] = prev_tx
+        if prev_txs and not self._verify_txin_signatures(tx, prev_txs):
+            raise CannotBumpFee(_("Transaction has an invalid signature."))
         if not isinstance(tx, PartialTransaction):
             tx = PartialTransaction.from_tx(tx)
         assert isinstance(tx, PartialTransaction)
@@ -2017,6 +2037,60 @@ class Abstract_Wallet(ABC, Logger, EventListener):
         tx_new.set_rbf(True)
         tx_new.add_info_from_wallet(self)
         return tx_new
+
+    def _verify_txin_signatures(self, tx: Transaction, prev_txs: Dict[int, Transaction]) -> bool:
+        """Verify signatures and script satisfaction for wallet-owned inputs.
+
+        The server can supply an arbitrary unconfirmed transaction with our
+        prevouts. Its txid is no proof that we signed its outputs.
+        """
+        if isinstance(tx, PartialTransaction):
+            tx = Transaction(tx.serialize())
+        ptx = PartialTransaction.from_tx(tx)
+        for txin_idx, prev_tx in prev_txs.items():
+            try:
+                ptxin = ptx.inputs()[txin_idx]
+                prev_txout = prev_tx.outputs()[ptxin.prevout.out_idx]
+                ptxin.witness_utxo = prev_txout
+                ptxin.script_descriptor = self.get_script_descriptor_for_address(prev_txout.address)
+                if ptxin.script_descriptor is None:
+                    continue  # Watch-only imported addresses have no descriptor.
+                original = tx.inputs()[txin_idx]
+                items = original.witness_elements() + [data for _, data, _ in script_GetOp(original.script_sig or b'')]
+                sigs = [item for item in items if item and item[0] == 0x30 and 9 <= len(item) <= 73]
+                pubkeys = ptxin.pubkeys
+                if len(pubkeys) > 1:
+                    script = ptxin.witness_script or ptxin.redeem_script
+                    pubkeys = [data for _, data, _ in script_GetOp(script) if data in pubkeys]
+                sigs_iter = iter(sigs)
+                sig = next(sigs_iter, None)
+                for pubkey in pubkeys:
+                    if sig is None:
+                        break
+                    try:
+                        sighash = sig[-1]
+                        if not Sighash.is_valid(sighash):
+                            raise ValueError("unsupported sighash")
+                        ptxin.sighash = sighash
+                        digest = sha256d(bfh(ptx.serialize_preimage(txin_idx)))
+                        sig_string = ecc.sig_string_from_der_sig(sig[:-1])
+                        valid = ecc.verify_signature(pubkey, sig_string, digest)
+                    except Exception:
+                        valid = False
+                    if valid:
+                        ptxin.part_sigs[pubkey] = sig
+                        sig = next(sigs_iter, None)
+                ptxin.script_sig = None
+                ptxin.witness = None
+                script_sig = Transaction.input_script(ptxin)
+                witness = Transaction.serialize_witness(ptxin)
+                if script_sig != (original.script_sig or b'').hex():
+                    return False
+                if witness != (original.witness or bfh(construct_witness([]))).hex():
+                    return False
+            except Exception:
+                return False
+        return True
 
     def _bump_fee_through_coinchooser(
             self,
