@@ -476,26 +476,33 @@ class Blockchain(Logger):
         bits = target
         if bits != header.get('bits'):
             raise InvalidHeader("bits mismatch: %s vs %s" % (bits, header.get('bits')))
-        
-        _pow_hash = header["nP1"]
-        pow_hash_as_num = int.from_bytes(bfh(_pow_hash), byteorder='big').bit_length()
-
-        #Check enough work has been done
-        if not ( pow_hash_as_num != target//2  or pow_hash_as_num != target//2 - 1):
-            raise InvalidHeader(f"insufficient proof of work: {pow_hash_as_num} vs target {target}")
+        # FACTOR Core CheckProofOfWork checks nBits and bounds the signed
+        # offset before accepting a factorization.
+        if not 1 <= bits <= 1023:
+            raise InvalidHeader(f"invalid nBits: {bits}")
+        if abs(header['wOffset']) > 16 * bits:
+            raise InvalidHeader(f"invalid wOffset: {header['wOffset']}")
 
         #Validate block chaining to previous block
         W = gHash(header)
         nP1 = header["nP1_int"]
         n = W + header["wOffset"]
-        nP2 = n//nP1
-        
         nBits = n.bit_length()
         expected_bitsize = ( nBits >> 1) + (nBits & 1)
         p1Bits = nP1.bit_length()
 
-        if n.bit_length() != bits:
+        if nBits != bits:
             raise InvalidHeader(f"Expected difficulty {bits} but found difficulty { nBits }")
+
+        if p1Bits != expected_bitsize:
+            raise InvalidHeader(f"Expected block solution nP1 to be {expected_bitsize} bits long not {p1Bits}.")
+
+        # Check exact divisibility before primality, as Core does. Checking
+        # the factor's size first also rejects zero before the division.
+        if n % nP1 != 0:
+            raise InvalidHeader(f"nP1 = {nP1} does not divide block W + wOffset = {n}")
+
+        nP2 = n // nP1
 
         if nP1 > nP2:
             raise InvalidHeader(f"The smallest factor must be submitted.")
@@ -506,13 +513,6 @@ class Blockchain(Logger):
         if isprime(nP2) == False :
             raise InvalidHeader(f" (W+wOffset)/nP1 = { nP2 } is not prime")
         
-        if p1Bits != expected_bitsize:
-            raise InvalidHeader(f" Expected block solution nP1 to be {expected_bitsize} bits long not {p1Bits}.")
-
-        if (n%nP1)!= 0:
-            raise InvalidHeader(f"nP1 = { nP1 } does not divide block W + wOffset = { n }")
-
-
     def verify_chunk(self, index: int, data: bytes) -> None:
         num = len(data) // HEADER_SIZE
         start_height = index * constants.CHUNK_SIZE
