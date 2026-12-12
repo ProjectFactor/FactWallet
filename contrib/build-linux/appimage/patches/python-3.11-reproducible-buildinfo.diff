@@ -1,0 +1,7 @@
+Description: Respect BUILD_DATE and BUILD_TIME for reproducible Python builds.
+
+--- a/Makefile.pre.in
++++ b/Makefile.pre.in
+@@ -1255,0 +1256,2 @@
++	      $(if $(BUILD_DATE),-DDATE='"$(BUILD_DATE)"') \
++	      $(if $(BUILD_TIME),-DTIME='"$(BUILD_TIME)"') \
