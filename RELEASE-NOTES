@@ -1,3 +1,23 @@
+# FactWallet 4.9
+
+ * Security:
+   - verify wallet-owned input signatures before accepting unconfirmed
+     transactions or using them as fee-bump sources
+   - hold server-claimed mined transactions until SPV verifies them
+   - keep payserver vendor files within their static directory
+ * FACTOR mainnet: enforce proof-of-work bounds, factor size, exact
+   divisibility, factor order, and primality checks against Core vectors.
+ * Dependencies: refresh pinned packages and check exact versions against
+   OSV in CI.
+ * Builds: require Python 3.11 or newer for source installs. The Linux
+   x86_64 AppImage bundles Python 3.11.18; Windows x86_64 builds bundle
+   Python 3.14.11.
+ * Hardware wallet support is disabled. Wallets requiring a hardware
+   device cannot be opened with this release.
+ * Android and macOS binaries are outside this release scope. FACTOR
+   testnet proof-of-work parity has not been established.
+
+
 # Release 4.4.6 (August 18, 2023) (security update)
  * Lightning:
    - security fix: multiple lightning-related security issues have
