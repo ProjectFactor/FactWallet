@@ -104,22 +104,24 @@ class PayServer(Logger, EventListener):
     @ignore_exceptions
     @log_exceptions
     async def run(self):
-        app = web.Application()
-        app.add_routes([web.get('/api/get_invoice', self.get_request)])
-        app.add_routes([web.get('/api/get_status', self.get_status)])
-        app.add_routes([web.get('/bip70/{key}.bip70', self.get_bip70_request)])
-        # 'follow_symlinks=True' allows symlinks to traverse out the parent directory.
-        # This was requested by distro packagers for vendored libs, and we restrict it to only those
-        # to minimise attack surface. note: "add_routes" call order matters (inner path goes first)
-        app.add_routes([web.static(f"{self.root}/vendor", os.path.join(self.WWW_DIR, 'vendor'), follow_symlinks=True)])
-        app.add_routes([web.static(self.root, self.WWW_DIR)])
-        if self.config.PAYSERVER_ALLOW_CREATE_INVOICE:
-            app.add_routes([web.post('/api/create_invoice', self.create_request)])
+        app = self.make_app()
         runner = web.AppRunner(app)
         await runner.setup()
         site = web.TCPSite(runner, host='localhost', port=self.port)
         await site.start()
         self.logger.info(f"running and listening on port {self.port}")
+
+    def make_app(self):
+        app = web.Application()
+        app.add_routes([web.get('/api/get_invoice', self.get_request)])
+        app.add_routes([web.get('/api/get_status', self.get_status)])
+        app.add_routes([web.get('/bip70/{key}.bip70', self.get_bip70_request)])
+        # Keep static files within the vendor directory. "add_routes" order matters.
+        app.add_routes([web.static(f"{self.root}/vendor", os.path.join(self.WWW_DIR, 'vendor'))])
+        app.add_routes([web.static(self.root, self.WWW_DIR)])
+        if self.config.PAYSERVER_ALLOW_CREATE_INVOICE:
+            app.add_routes([web.post('/api/create_invoice', self.create_request)])
+        return app
 
     async def create_request(self, request):
         params = await request.post()
