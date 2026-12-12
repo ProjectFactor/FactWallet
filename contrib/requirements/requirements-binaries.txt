@@ -1,5 +1,5 @@
 PyQt5
+PyQt5-sip>=12.20.1
 
-# we need at least cryptography>=2.1 for electrum.crypto,
-# and at least cryptography>=2.6 for dnspython[DNSSEC]
-cryptography>=2.6
+# The minimum includes security fixes and supports dnspython[DNSSEC].
+cryptography>=50.0.2

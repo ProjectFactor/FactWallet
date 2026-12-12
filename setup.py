@@ -12,7 +12,7 @@ import subprocess
 from setuptools import setup, find_packages
 from setuptools.command.install import install
 
-MIN_PYTHON_VERSION = "3.10.0"
+MIN_PYTHON_VERSION = "3.11.0"
 _min_python_version_tuple = tuple(map(int, (MIN_PYTHON_VERSION.split("."))))
 
 
@@ -39,8 +39,8 @@ if platform.system() in ['Linux', 'FreeBSD', 'DragonFly']:
 
 extras_require = {
     'gui': ['pyqt5'],
-    'crypto': ['cryptography>=2.6'],
-    'tests': ['pytest', 'pycryptodomex>=3.7', 'cryptography>=2.6', 'pyaes>=0.1a1'],
+    'crypto': ['cryptography>=50.0.2'],
+    'tests': ['pytest', 'pycryptodomex>=3.7', 'cryptography>=50.0.2', 'pyaes>=0.1a1'],
 }
 # 'full' extra that tries to grab everything an enduser would need (except for libsecp256k1...)
 extras_require['full'] = [pkg for sublist in
