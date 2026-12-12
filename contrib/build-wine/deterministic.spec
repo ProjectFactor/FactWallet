@@ -1,8 +1,10 @@
 # -*- mode: python -*-
 
-from PyInstaller.utils.hooks import collect_data_files, collect_submodules, collect_dynamic_libs
+from PyInstaller.utils.hooks import collect_submodules, collect_dynamic_libs
+from PyInstaller.building import build_main
 
 import sys, os
+from pathlib import Path
 sys.setrecursionlimit(sys.getrecursionlimit() * 5)
 
 cmdline_name = os.environ.get("ELECTRUM_CMDLINE_NAME")
@@ -14,20 +16,42 @@ home = 'C:\\electrum\\'
 # see https://github.com/pyinstaller/pyinstaller/issues/2005
 hiddenimports = []
 hiddenimports += collect_submodules('pkg_resources')  # workaround for https://github.com/pypa/setuptools/issues/1963
-hiddenimports += collect_submodules('trezorlib')
-hiddenimports += collect_submodules('safetlib')
-hiddenimports += collect_submodules('btchip')          # device plugin: ledger
-hiddenimports += collect_submodules('ledger_bitcoin')  # device plugin: ledger
-hiddenimports += collect_submodules('keepkeylib')
 hiddenimports += collect_submodules('websocket')
-hiddenimports += collect_submodules('ckcc')
-hiddenimports += collect_submodules('bitbox02')
+
+# Enumerate our own modules from source. Importing electrum.gui.qt while building
+# the module list loads Qt in Wine and can crash the headless build process.
+def source_modules(package):
+    source_dir = Path(home) / package.replace('.', '/')
+    modules = []
+    for source_file in source_dir.rglob('*.py'):
+        parts = source_file.relative_to(source_dir).with_suffix('').parts
+        if parts[-1] == '__init__':
+            parts = parts[:-1]
+        modules.append('.'.join((package,) + parts))
+    return sorted(set(modules))
+
+hiddenimports += source_modules('electrum.gui.qt')
+enabled_plugins = (
+    'audio_modem', 'cosigner_pool', 'labels', 'payserver',
+    'revealer', 'swapserver', 'trustedcoin', 'virtualkeyboard',
+)
+for plugin_name in enabled_plugins:
+    hiddenimports += [module for module in source_modules('electrum.plugins.' + plugin_name)
+                      if not module.endswith('.qml')]
 hiddenimports += ['electrum.gui.common_qt']
 hiddenimports += ['electrum.gui.common_qt.plugins']
-hiddenimports += ['electrum.plugins.jade']
-hiddenimports += ['electrum.plugins.jade.jade']
-hiddenimports += ['electrum.plugins.jade.jadepy.jade']
+hiddenimports += ['electrum.gui.text']
 hiddenimports += ['PyQt5.QtPrintSupport']  # needed by Revealer
+
+# During Windows DLL discovery, PyInstaller imports every collected package.
+# Loading our GUI in Wine is unreliable and is unnecessary for locating DLLs:
+# electrum's root package registers its DLL directory, and native DLLs below
+# are added explicitly.
+_find_binary_dependencies = build_main.find_binary_dependencies
+def find_binary_dependencies_without_gui_import(binaries, import_packages, symlink_suppression_patterns):
+    import_packages = [name for name in import_packages if not name.startswith('electrum.')]
+    return _find_binary_dependencies(binaries, import_packages, symlink_suppression_patterns)
+build_main.find_binary_dependencies = find_binary_dependencies_without_gui_import
 
 
 binaries = []
@@ -45,42 +69,17 @@ datas = [
     (home+'electrum/wordlist/english.txt', 'electrum/wordlist'),
     (home+'electrum/wordlist/slip39.txt', 'electrum/wordlist'),
     (home+'electrum/locale', 'electrum/locale'),
-    (home+'electrum/plugins', 'electrum/plugins'),
     (home+'electrum/gui/icons', 'electrum/gui/icons'),
 ]
-datas += collect_data_files('trezorlib')
-datas += collect_data_files('safetlib')
-datas += collect_data_files('btchip')
-datas += collect_data_files('keepkeylib')
-datas += collect_data_files('ckcc')
-datas += collect_data_files('bitbox02')
+for plugin_name in enabled_plugins:
+    datas.append((home+'electrum/plugins/'+plugin_name, 'electrum/plugins/'+plugin_name))
 
-# We don't put these files in to actually include them in the script but to make the Analysis method scan them for imports
-a = Analysis([home+'run_electrum',
-              home+'electrum/gui/qt/main_window.py',
-              home+'electrum/gui/qt/qrreader/qtmultimedia/camera_dialog.py',
-              home+'electrum/gui/text.py',
-              home+'electrum/util.py',
-              home+'electrum/wallet.py',
-              home+'electrum/plugin.py',
-              home+'electrum/simple_config.py',
-              home+'electrum/bitcoin.py',
-              home+'electrum/dnssec.py',
-              home+'electrum/commands.py',
-              home+'electrum/plugins/cosigner_pool/qt.py',
-              home+'electrum/plugins/trezor/qt.py',
-              home+'electrum/plugins/safe_t/client.py',
-              home+'electrum/plugins/safe_t/qt.py',
-              home+'electrum/plugins/keepkey/qt.py',
-              home+'electrum/plugins/ledger/qt.py',
-              home+'electrum/plugins/coldcard/qt.py',
-              home+'electrum/plugins/jade/qt.py',
-              #home+'packages/requests/utils.py'
-              ],
+a = Analysis([home+'run_electrum'],
              binaries=binaries,
              datas=datas,
              pathex=[home+'lib', home+'gui', home+'plugins'],
              hiddenimports=hiddenimports,
+             excludes=['electrum.gui.qml', 'PyQt6'],
              hookspath=[])
 
 

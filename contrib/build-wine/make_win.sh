@@ -30,8 +30,19 @@ export DLL_TARGET_DIR="$CACHEDIR/dlls"
 
 export WINEPREFIX="/opt/wine64"
 export WINEDEBUG=-all
+export WINEDLLOVERRIDES="mscoree,mshtml="  # no Wine Mono/Gecko prompts in headless builds
 export WINE_PYHOME="c:/python3"
 export WINE_PYTHON="wine $WINE_PYHOME/python.exe -B"
+export WINEPATH="C:\\python3\\Scripts;C:\\python3${WINEPATH:+;$WINEPATH}"
+
+if [ -z "${DISPLAY:-}" ]; then
+    Xvfb :99 -screen 0 1280x1024x24 -nolisten tcp > /tmp/factwallet-xvfb.log 2>&1 &
+    XVFB_PID=$!
+    export DISPLAY=:99
+    sleep 2
+    kill -0 "$XVFB_PID" || { cat /tmp/factwallet-xvfb.log; exit 1; }
+    trap 'kill "$XVFB_PID" 2>/dev/null || true' EXIT
+fi
 
 . "$CONTRIB"/build_tools_util.sh
 
@@ -90,7 +101,6 @@ fi
 info "Resetting modification time in C:\Python..."
 # (Because of some bugs in pyinstaller)
 pushd /opt/wine64/drive_c/python*
-sudo apt install pip
 find -exec touch -h -d '2000-11-11T11:11:11+00:00' {} +
 popd
 ls -l /opt/wine64/drive_c/python*

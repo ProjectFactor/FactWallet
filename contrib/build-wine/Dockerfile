@@ -1,8 +1,16 @@
 FROM debian:bullseye@sha256:43ef0c6c3585d5b406caa7a0f232ff5a19c1402aeb415f68bcd1cf9d10180af8
 
-# need ca-certificates before using snapshot packages
-RUN apt update -qq > /dev/null && apt install -qq --yes --no-install-recommends \
-    ca-certificates
+# Bootstrap CA certificates from the archived Bullseye repository before
+# switching to the pinned HTTPS snapshot. The base image's old apt indexes
+# point to package versions that are no longer on deb.debian.org.
+RUN printf 'deb http://archive.debian.org/debian bullseye main\n' \
+        > /etc/apt/sources.list && \
+    printf 'Acquire::Check-Valid-Until "0";\n' \
+        > /etc/apt/apt.conf.d/99oldstable && \
+    apt-get update -q -o Acquire::Check-Valid-Until=false && \
+    apt-get install -qy --no-install-recommends ca-certificates && \
+    rm -rf /var/lib/apt/lists/* && \
+    rm /etc/apt/apt.conf.d/99oldstable
 
 # pin the distro packages.
 COPY apt.sources.list /etc/apt/sources.list
@@ -31,6 +39,8 @@ RUN dpkg --add-architecture i386 && \
         gettext \
         sudo \
         nsis \
+        xvfb \
+        xauth \
         && \
     rm -rf /var/lib/apt/lists/* && \
     apt-get autoremove -y && \
@@ -47,10 +57,10 @@ RUN wget -nc https://dl.winehq.org/wine-builds/Release.key && \
     apt-add-repository https://dl.winehq.org/wine-builds/debian/ && \
     apt-get update -q && \
     apt-get install -qy --allow-downgrades \
-        wine-stable-amd64:amd64=8.0.1~bullseye-1 \
-        wine-stable-i386:i386=8.0.1~bullseye-1 \
-        wine-stable:amd64=8.0.1~bullseye-1 \
-        winehq-stable:amd64=8.0.1~bullseye-1 \
+        wine-stable-amd64:amd64=10.0.0.0~bullseye-1 \
+        wine-stable-i386:i386=10.0.0.0~bullseye-1 \
+        wine-stable:amd64=10.0.0.0~bullseye-1 \
+        winehq-stable:amd64=10.0.0.0~bullseye-1 \
         libvkd3d1:amd64=1.3~bullseye-1 \
         libvkd3d1:i386=1.3~bullseye-1 \
         && \
@@ -59,7 +69,6 @@ RUN wget -nc https://dl.winehq.org/wine-builds/Release.key && \
     apt-get clean
 
 # create new user to avoid using root; but with sudo access and no password for convenience.
-RUN apt update && apt install -y pip
 ARG UID=1000
 ENV USER="user"
 ENV HOME_DIR="/home/${USER}"

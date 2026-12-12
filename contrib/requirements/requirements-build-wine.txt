@@ -5,5 +5,6 @@ wheel
 # needed by pyinstaller:
 pefile>=2017.8.1
 altgraph
-pywin32-ctypes>=0.2.0
-pyinstaller-hooks-contrib>=2020.11
+pywin32-ctypes>=0.2.1
+pyinstaller-hooks-contrib>=2026.7
+pyinstaller>=6.22.3,<7
